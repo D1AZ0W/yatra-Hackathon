@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kathmandu Bus Map</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+        }
+        #map {
+            width: 100%;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            font-size: 12px;
+            max-width: 200px;
+            z-index: 400;
+        }
+        .info h3 {
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #1a237e;
+        }
+        .bus-item {
+            padding: 5px 0;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .bus-item:last-child {
+            border-bottom: none;
+        }
+        .bus-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            font-size: 12px;
+            z-index: 400;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div class="info">
+        <h3>🚌 Buses Operating</h3>
+        <div id="busInfo"></div>
+    </div>
+
+    <div class="legend">
+        <h3 style="margin-bottom: 8px; font-size: 14px; color: #1a237e;">Routes</h3>
+        <div class="legend-item">
+            <div class="legend-dot" style="background: #1a237e;"></div>
+            <span>A - Ring Road</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background: #e91e63;"></div>
+            <span>B - Kalanki-KSW</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background: #00bcd4;"></div>
+            <span>C - Ratnapark</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background: #ff9800;"></div>
+            <span>D - Lagankhel</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background: #4caf50;"></div>
+            <span>G - Gongabu</span>
+        </div>
+    </div>
+
+    <script>
+        // Initialize map - Kathmandu center
+        const map = L.map('map').setView([27.7172, 85.324], 13);
+
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19,
+            minZoom: 10
+        }).addTo(map);
+
+        // Route definitions with colors
+        const routes = {
+            "A-Ring Road": {
+                name: "Ring Road Loop",
+                color: "#1a237e",
+                stops: [
+                    { lat: 27.6933, lng: 85.2814 },
+                    { lat: 27.6961, lng: 85.2976 },
+                    { lat: 27.7011, lng: 85.3099 },
+                    { lat: 27.7015, lng: 85.3166 },
+                    { lat: 27.7085, lng: 85.3299 },
+                    { lat: 27.7151, lng: 85.3628 },
+                    { lat: 27.7286, lng: 85.3372 },
+                    { lat: 27.6933, lng: 85.2814 }
+                ]
+            },
+            "B-Kalanki-Koteshwor": {
+                name: "Kalanki - Koteshwor",
+                color: "#e91e63",
+                stops: [
+                    { lat: 27.6933, lng: 85.2814 },
+                    { lat: 27.6961, lng: 85.2976 },
+                    { lat: 27.7011, lng: 85.3099 },
+                    { lat: 27.7015, lng: 85.3166 },
+                    { lat: 27.7119, lng: 85.3509 }
+                ]
+            },
+            "C-Ratnapark-Bouddha": {
+                name: "Ratnapark - Bouddha",
+                color: "#00bcd4",
+                stops: [
+                    { lat: 27.7015, lng: 85.3166 },
+                    { lat: 27.7085, lng: 85.3299 },
+                    { lat: 27.7151, lng: 85.3628 }
+                ]
+            },
+            "D-Lagankhel-Ratnapark": {
+                name: "Lagankhel - Ratnapark",
+                color: "#ff9800",
+                stops: [
+                    { lat: 27.668, lng: 85.3206 },
+                    { lat: 27.6899, lng: 85.3099 },
+                    { lat: 27.7011, lng: 85.3099 },
+                    { lat: 27.7015, lng: 85.3166 }
+                ]
+            },
+            "G-Gongabu-Tripureshwor": {
+                name: "Gongabu - Tripureshwor",
+                color: "#4caf50",
+                stops: [
+                    { lat: 27.7336, lng: 85.3133 },
+                    { lat: 27.7286, lng: 85.3372 },
+                    { lat: 27.7011, lng: 85.3099 },
+                    { lat: 27.6899, lng: 85.3099 }
+                ]
+            }
+        };
+
+        // Draw route lines
+        Object.entries(routes).forEach(([key, route]) => {
+            const polyline = L.polyline(
+                route.stops.map(stop => [stop.lat, stop.lng]),
+                {
+                    color: route.color,
+                    weight: 3,
+                    opacity: 0.7,
+                    dashArray: '5, 5'
+                }
+            ).addTo(map);
+        });
+
+        // Bus data
+        const buses = [
+            { id: 'A1', label: 'A', route: 'A-Ring Road', lat: 27.7172, lng: 85.324, eta: '2 min', occupancy: 65, fare: 30 },
+            { id: 'B1', label: 'B', route: 'B-Kalanki-Koteshwor', lat: 27.6961, lng: 85.2976, eta: '5 min', occupancy: 40, fare: 35 },
+            { id: 'C1', label: 'C', route: 'C-Ratnapark-Bouddha', lat: 27.7151, lng: 85.3628, eta: '8 min', occupancy: 85, fare: 25 },
+            { id: 'G1', label: 'G', route: 'G-Gongabu-Tripureshwor', lat: 27.7286, lng: 85.3372, eta: '3 min', occupancy: 55, fare: 30 },
+            { id: 'D1', label: 'D', route: 'D-Lagankhel-Ratnapark', lat: 27.668, lng: 85.3206, eta: '6 min', occupancy: 70, fare: 28 }
+        ];
+
+        // Create custom bus icon HTML
+        function createBusIcon(color, label) {
+            return L.divIcon({
+                html: `<div style="
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 50%;
+                    background: ${color};
+                    border: 2px solid white;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: white;
+                    font-weight: bold;
+                    font-size: 16px;
+                    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                ">🚌</div>`,
+                className: 'bus-marker',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            });
+        }
+
+        // Add bus markers
+        buses.forEach(bus => {
+            const route = routes[bus.route];
+            const marker = L.marker([bus.lat, bus.lng], {
+                icon: createBusIcon(route.color, bus.label)
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <div style="font-size: 12px; width: 180px;">
+                    <strong style="color: ${route.color};">Bus ${bus.label}</strong><br/>
+                    ${route.name}<br/>
+                    <span style="color: #666;">ETA: ${bus.eta}</span><br/>
+                    <span style="color: #666;">Occupancy: ${bus.occupancy}%</span><br/>
+                    <span style="color: #1a237e; font-weight: bold;">Rs. ${bus.fare}</span>
+                </div>
+            `);
+        });
+
+        // Add user location marker (blue dot)
+        const userMarker = L.circleMarker([27.7172, 85.324], {
+            radius: 8,
+            fillColor: '#2196F3',
+            color: '#1976D2',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.8
+        }).addTo(map);
+
+        userMarker.bindPopup('📍 Your Location');
+
+        // Update bus info
+        const busInfoDiv = document.getElementById('busInfo');
+        buses.forEach(bus => {
+            const route = routes[bus.route];
+            const item = document.createElement('div');
+            item.className = 'bus-item';
+            item.innerHTML = `
+                <div class="bus-dot" style="background: ${route.color};"></div>
+                <span><strong>Bus ${bus.label}</strong><br/>${bus.eta}</span>
+            `;
+            busInfoDiv.appendChild(item);
+        });
+
+        // Simulate bus movement
+        setInterval(() => {
+            buses.forEach((bus, idx) => {
+                const route = routes[bus.route];
+                if (route && route.stops.length > 1) {
+                    const randomStop = route.stops[Math.floor(Math.random() * route.stops.length)];
+                    bus.lat = randomStop.lat + (Math.random() - 0.5) * 0.001;
+                    bus.lng = randomStop.lng + (Math.random() - 0.5) * 0.001;
+                }
+            });
+        }, 3000);
+    </script>
+</body>
+</html>
